@@ -64,6 +64,7 @@ async function loadSettings() {
   const p = await db.get('settings', 'platforms');
   if (p) st.enabled = p.value;
   st.claudeUrl = (await db.get('settings', 'claudeUrl'))?.value ?? DEFAULT_CLAUDE;
+  st.shareToClaude = (await db.get('settings', 'shareToClaude'))?.value ?? true;
   const c = await db.get('settings', 'customTarget');
   if (c) st.customTarget = c.value;
 }
@@ -92,10 +93,14 @@ function openSettings() {
       const u = url.value.trim();
       st.claudeUrl = !u ? DEFAULT_CLAUDE : /^https?:\/\//.test(u) ? u : 'https://' + u;
       await db.put('settings', { key: 'claudeUrl', value: st.claudeUrl });
+      st.shareToClaude = sh.checked;
+      await db.put('settings', { key: 'shareToClaude', value: st.shareToClaude });
       st.met = metMap(st.ch?.body ?? '');
       renderStatus();
       close(true);
     };
+    const sh = el('input', { type: 'checkbox', checked: st.shareToClaude, id: 'share-claude' });
+    box.append(el('label', { className: 'opt' }, sh, el('span', {}, 'Claude 평가 때 공유 시트로 Claude 앱에 바로 넘기기', el('small', { textContent: '끄면 Claude 웹사이트를 열고 붙여넣는 방식' }))));
     const url = el('input', { type: 'url', value: st.claudeUrl, id: 'claude-url', placeholder: 'https://claude.ai/project/...' });
     box.append(num, el('p', { className: 'muted', textContent: 'Claude 평가용 프로젝트 주소 (Claude 프로젝트 화면의 주소를 복사해 붙여넣기)' }), url, el('div', { className: 'acts' }, no, ok));
   });
@@ -487,10 +492,16 @@ function reviewPrompt() {
 function askClaude() {
   if (!st.ch) return;
   if (!$('body').value.trim()) return toast('회차 본문이 비어 있어요');
-  // clipboard + open must both run inside the tap, so no await before window.open
-  const copied = navigator.clipboard?.writeText(reviewPrompt());
-  window.open(st.claudeUrl, '_blank');
+  const text = reviewPrompt();
+  // clipboard + share/open must all run inside the tap, so no await before them
+  const copied = navigator.clipboard?.writeText(text);
   showPanel('reviews', true);
+  // iPad: 공유 시트로 Claude 앱에 바로 넘긴다 (붙여넣기 생략). 없으면 웹을 연다.
+  if (st.shareToClaude && navigator.share && navigator.canShare?.({ text })) {
+    navigator.share({ text }).catch(e => { if (e.name !== 'AbortError') window.open(st.claudeUrl, '_blank'); });
+    return;
+  }
+  window.open(st.claudeUrl, '_blank');
   (copied ?? Promise.reject()).then(() => toast('회차를 복사했어요. Claude에 붙여넣으세요', 3000), () => toast('복사에 실패했어요. 본문을 직접 복사해 주세요', 4000));
 }
 // 오른쪽 패널은 한 번에 하나만
