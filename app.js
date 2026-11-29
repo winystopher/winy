@@ -590,10 +590,12 @@ async function init() {
   $('ask-claude').onclick = askClaude;
   $('open-reviews').onclick = () => showPanel('reviews');
   $('close-reviews').onclick = () => document.body.classList.remove('reviews-open');
-  $('review-save').onclick = saveReview;
   $('review-paste').onclick = async () => {
-    try { $('review-input').value = await navigator.clipboard.readText(); }
-    catch { toast('붙여넣기 권한이 없어요. 입력칸을 길게 눌러 붙여넣으세요', 3000); }
+    if (!$('review-input').value.trim()) {
+      try { $('review-input').value = await navigator.clipboard.readText(); }
+      catch { return toast('붙여넣기 권한이 없어요. 입력칸을 길게 눌러 붙여넣은 뒤 다시 누르세요', 3000); }
+    }
+    saveReview();
   };
   clips = (await db.get('settings', 'clips'))?.value ?? [];
   renderClips();
