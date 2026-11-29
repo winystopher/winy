@@ -9,7 +9,7 @@ const now = () => Date.now();
 
 const st = {
   works: [], work: null, chapters: [], ch: null,
-  enabled: ['munpia', 'novelpia'], customTarget: 5000,
+  enabled: ['munpia', 'novelpia', 'norm5000'], customTarget: 5000,
   met: {}, dirty: false, savedAt: 0,
 };
 let saveTimer = 0;
@@ -47,10 +47,10 @@ function ask({ title, text, value, okLabel = '확인', danger = false }) {
     box.append(el('div', { className: 'acts' }, no, ok));
   });
 }
-function toast(msg) {
+function toast(msg, ms = 4000) {
   const t = el('div', { className: 'toast', textContent: msg });
   $('toasts').append(t);
-  setTimeout(() => t.remove(), 4000);
+  setTimeout(() => t.remove(), ms);
 }
 
 // ---------- 설정 ----------
@@ -337,6 +337,7 @@ async function backupJson() {
   await flush();
   const data = { app: 'novel-desk', version: 1, exportedAt: now() };
   for (const s of db.STORES) data[s] = await db.all(s);
+  await db.put('settings', { key: 'lastBackup', value: data.exportedAt });
   return JSON.stringify(data);
 }
 function openExport() {
@@ -420,6 +421,11 @@ async function init() {
   const last = (await db.get('settings', 'last'))?.value;
   const w = st.works.find(x => x.id === last?.work) ?? st.works[0];
   await selectWork(w?.id, last?.chapter);
+
+  // Safari can evict site data; nudge a file backup weekly
+  const lb = (await db.get('settings', 'lastBackup'))?.value;
+  if (st.works.length && (!lb || Date.now() - new Date(lb) > 7 * 864e5))
+    toast('백업한 지 7일이 지났어요. 내보내기 → 전체 백업 .json 으로 파일 앱에 저장해 두세요.', 8000);
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
