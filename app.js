@@ -21,10 +21,13 @@ function modal(build) {
     const box = document.createElement('div');
     box.className = 'modal';
     box.setAttribute('role', 'dialog');
-    const close = v => { root.replaceChildren(); resolve(v); };
+    const onKey = e => { if (e.key === 'Escape') close(null); };
+    const close = v => { removeEventListener('keydown', onKey); root.replaceChildren(); resolve(v); };
     build(box, close);
     root.replaceChildren(box);
-    root.onclick = e => { if (e.target === root) close(null); };
+    addEventListener('keydown', onKey);
+    // a stray tap outside must not throw away typed text
+    root.onclick = e => { if (e.target === root && !box.querySelector('input[type=text]')) close(null); };
     box.querySelector('input[type=text]')?.focus();
   });
 }
@@ -180,8 +183,8 @@ async function renderVersions() {
     bDiff.onclick = () => {
       if (diffBox.firstChild) { diffBox.replaceChildren(); return; }
       const cur = $('body').value;
-      const wrap = el('div', { className: 'diff' }, ...diffLines(s.body, cur).map(l =>
-        el('div', { className: l.type, textContent: (l.type === 'add' ? '+ ' : l.type === 'del' ? '- ' : '  ') + l.text })));
+      const wrap = el('div', { className: 'diff' }, ...collapseSame(diffLines(s.body, cur)).map(l =>
+        el('div', { className: l.type, textContent: l.type === 'gap' ? `⋯ 같은 줄 ${l.n}개 ⋯` : (l.type === 'add' ? '+ ' : l.type === 'del' ? '- ' : '  ') + l.text })));
       diffBox.append(el('p', { className: 'muted', textContent: '이 버전 → 현재 글' }), wrap);
     };
     bRes.onclick = async () => {
@@ -381,6 +384,21 @@ async function importBackup(file) {
   toast('백업을 불러왔습니다');
 }
 
+// keep 2 lines of context around changes
+function collapseSame(lines, ctx = 2) {
+  const out = [];
+  for (let i = 0; i < lines.length;) {
+    if (lines[i].type !== 'same') { out.push(lines[i++]); continue; }
+    let j = i;
+    while (j < lines.length && lines[j].type === 'same') j++;
+    const head = i === 0 ? 0 : ctx, tail = j === lines.length ? 0 : ctx;
+    if (j - i > head + tail + 1) out.push(...lines.slice(i, i + head), { type: 'gap', n: j - i - head - tail }, ...lines.slice(j - tail, j));
+    else out.push(...lines.slice(i, j));
+    i = j;
+  }
+  return out;
+}
+
 // ---------- 레이아웃 ----------
 const narrow = () => innerWidth < 700;
 function closeSideIfNarrow() { if (narrow()) document.body.classList.add('side-closed'); }
@@ -393,7 +411,9 @@ async function init() {
   document.body.classList.toggle('side-closed', narrow());
 
   $('toggle-side').onclick = () => document.body.classList.toggle('side-closed');
-  $('scrim').onclick = () => document.body.classList.add('side-closed');
+  $('scrim').onclick = () => { document.body.classList.remove('drawer-open'); closeSideIfNarrow(); };
+  let wasNarrow = narrow();
+  addEventListener('resize', () => { if (narrow() !== wasNarrow) document.body.classList.toggle('side-closed', wasNarrow = narrow()); });
   $('add-work').onclick = addWork;
   $('add-chapter').onclick = addChapter;
   $('open-settings').onclick = openSettings;
@@ -424,7 +444,8 @@ async function init() {
 
   // Safari can evict site data; nudge a file backup weekly
   const lb = (await db.get('settings', 'lastBackup'))?.value;
-  if (st.works.length && (!lb || Date.now() - new Date(lb) > 7 * 864e5))
+  const week = 7 * 864e5, oldest = Math.min(...st.works.map(w => w.createdAt));
+  if (st.works.length && Date.now() - oldest > week && (!lb || Date.now() - new Date(lb) > week))
     toast('백업한 지 7일이 지났어요. 내보내기 → 전체 백업 .json 으로 파일 앱에 저장해 두세요.', 8000);
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
