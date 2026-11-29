@@ -487,6 +487,11 @@ async function init() {
   if (st.works.length && Date.now() - oldest > week && (!lb || Date.now() - new Date(lb) > week))
     toast('백업한 지 7일이 지났어요. 내보내기 → 전체 백업 .json 으로 파일 앱에 저장해 두세요.', 8000);
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) {
+    // a new version took over: save, then reload once so the user sees it
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', async () => { if (hadController) { await flush(); location.reload(); } });
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
 }
 init();
