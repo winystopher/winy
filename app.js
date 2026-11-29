@@ -1,6 +1,7 @@
 import * as db from './db.js';
 import { PLATFORMS, counts, progress } from './count.js';
 import { diffLines } from './diff.js';
+import * as nav from './textnav.js';
 
 const $ = id => document.getElementById(id);
 const fmt = n => n.toLocaleString('ko-KR');
@@ -400,6 +401,76 @@ function replaceSelection(text) {
   b.setRangeText(text, b.selectionStart, b.selectionEnd, 'end');
   b.dispatchEvent(new Event('input'));
 }
+// ---------- 윈도우식 편집 (매직 키보드 control = 윈도우 Ctrl) ----------
+function setCaret(pos, extend) {
+  const b = $('body');
+  if (!extend) return b.setSelectionRange(pos, pos);
+  const back = b.selectionDirection === 'backward';
+  const anchor = back ? b.selectionEnd : b.selectionStart;
+  b.setSelectionRange(Math.min(anchor, pos), Math.max(anchor, pos), pos < anchor ? 'backward' : 'forward');
+}
+const caret = () => { const b = $('body'); return b.selectionDirection === 'backward' ? b.selectionStart : b.selectionEnd; };
+async function copySel(cut) {
+  const t = selected();
+  if (!t) return toast('먼저 글을 선택하세요', 1500);
+  try { await navigator.clipboard.writeText(t); } catch {}
+  addClip(t);
+  if (cut) replaceSelection('');
+}
+async function pasteText() {
+  let t = '';
+  try { t = await navigator.clipboard.readText(); } catch {}
+  t ||= clips[0]?.text ?? '';
+  if (t) replaceSelection(t);
+}
+function doTool(t, extend = false) {
+  const b = $('body'), s = b.value, i = caret();
+  if (t === 'wordLeft') setCaret(nav.wordLeft(s, i), extend);
+  else if (t === 'wordRight') setCaret(nav.wordRight(s, i), extend);
+  else if (t === 'paraUp') setCaret(nav.paraUp(s, i), extend);
+  else if (t === 'paraDown') setCaret(nav.paraDown(s, i), extend);
+  else if (t === 'sentence') b.setSelectionRange(...nav.sentenceRange(s, b.selectionStart));
+  else if (t === 'para') b.setSelectionRange(...nav.paraRange(s, b.selectionStart));
+  else if (t === 'copy') copySel(false);
+  else if (t === 'cut') copySel(true);
+  else if (t === 'paste') pasteText();
+  else if (t === 'undo') { b.focus(); document.execCommand('undo'); }
+  else if (t === 'redo') { b.focus(); document.execCommand('redo'); }
+  else if (t === 'wordDelete') { if (!selected()) setCaret(nav.wordLeft(s, i), true); replaceSelection(''); }
+  else if (t === 'keys') return showKeys();
+  b.focus();
+}
+const CTRL_KEYS = {
+  ArrowLeft: 'wordLeft', ArrowRight: 'wordRight', ArrowUp: 'paraUp', ArrowDown: 'paraDown',
+  KeyC: 'copy', KeyX: 'cut', KeyV: 'paste', KeyZ: 'undo', KeyY: 'redo', Backspace: 'wordDelete',
+};
+function onCtrlKey(e) {
+  if (!e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  if (e.code === 'KeyA') { e.preventDefault(); return $('body').select(); }
+  let t = CTRL_KEYS[e.code];
+  if (e.code === 'KeyZ' && e.shiftKey) t = 'redo';
+  if (e.code === 'KeyV' && e.shiftKey) return; // 보관함 토글이 처리
+  if (!t) return;
+  e.preventDefault();
+  doTool(t, e.shiftKey && e.code.startsWith('Arrow'));
+}
+function showKeys() {
+  const rows = [
+    ['control + ← / →', '단어 단위로 이동'], ['control + shift + ← / →', '단어 단위로 선택'],
+    ['control + ↑ / ↓', '문단 단위로 이동'], ['shift + 화살표', '한 글자·한 줄씩 선택'],
+    ['control + C / X / V', '복사 / 잘라내기 / 붙여넣기'], ['control + Z / Y', '되돌리기 / 다시 하기'],
+    ['control + A', '본문 전체 선택'], ['control + backspace', '앞 단어 지우기'],
+    ['control + shift + V', '보관함 열기 (윈도우 Win+V)'], ['⌘ + ← / →', '줄 처음 / 끝 (윈도우 Home / End)'],
+  ];
+  modal((box, close) => {
+    box.append(el('h3', { textContent: '단축키 (윈도우 Ctrl = 매직 키보드 control)' }),
+      el('table', { className: 'keys' }, ...rows.map(([k, v]) => el('tr', {}, el('td', { textContent: k }), el('td', { textContent: v })))));
+    const ok = el('button', { className: 'btn primary', textContent: '닫기' });
+    ok.onclick = () => close(true);
+    box.append(el('div', { className: 'acts' }, ok));
+  });
+}
+
 function renderClips() {
   $('clip-list').replaceChildren(...(clips.length ? clips.map(c => {
     const use = el('button', { className: 'use', textContent: c.text, title: '커서 위치에 넣기' });
@@ -456,7 +527,12 @@ async function init() {
   $('clip-copy').onclick = () => { const t = selected(); if (!t) return toast('본문에서 글을 먼저 선택하세요'); addClip(t); toast('담았습니다', 1500); };
   $('clip-cut').onclick = async () => { const t = selected(); if (!t) return toast('본문에서 글을 먼저 선택하세요'); await addClip(t); replaceSelection(''); toast('잘라 담았습니다', 1500); };
   // like Windows Win+V: Ctrl/Cmd+Shift+V toggles clipboard history
-  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyV') { e.preventDefault(); document.body.classList.toggle('clips-open'); } });
+  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyV' && !e.isComposing) { e.preventDefault(); document.body.classList.toggle('clips-open'); } });
+  $('body').addEventListener('keydown', onCtrlKey);
+  for (const b of document.querySelectorAll('#tools .btn')) {
+    b.onpointerdown = e => e.preventDefault(); // 선택과 키보드를 유지
+    b.onclick = () => doTool(b.dataset.t);
+  }
   $('body').addEventListener('copy', () => addClip(selected()));
   $('body').addEventListener('cut', () => addClip(selected()));
   $('save-version').onclick = async () => {

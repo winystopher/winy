@@ -26,3 +26,23 @@ assert.deepEqual(diffLines('', ''), []);
 const r = diffLines('1\n2\n3', '1\n3\n4');
 assert.deepEqual(r.map(d => d.type[0] + d.text), ['s1', 'd2', 's3', 'a4']);
 console.log('ok');
+
+import { wordRight, wordLeft, paraUp, paraDown, sentenceRange, paraRange, lineStart, lineEnd } from './textnav.js';
+{
+  const s = '하준은 문을 밀었다. "누구요?"\n둘째 줄';
+  const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${m}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`); };
+  eq(wordRight(s, 0), 4, 'wordRight word+space');
+  eq(wordRight(s, 4), 7, 'wordRight 2');
+  eq(wordLeft(s, 7), 4, 'wordLeft');
+  eq(wordLeft(s, 4), 0, 'wordLeft to start');
+  const nl = s.indexOf('\n');
+  eq(wordRight(s, nl), nl + 1, 'wordRight over newline');
+  eq(paraDown(s, 3), nl + 1, 'paraDown');
+  eq(paraUp(s, nl + 3), nl + 1, 'paraUp to line start');
+  eq(paraUp(s, nl + 1), 0, 'paraUp prev para');
+  eq(lineStart(s, nl + 2), nl + 1, 'lineStart'); eq(lineEnd(s, 2), nl, 'lineEnd');
+  eq(sentenceRange(s, 2), [0, 11], 'sentence 1');
+  eq(s.slice(...sentenceRange(s, 14)), '"누구요?"', 'sentence 2 with quote');
+  eq(s.slice(...paraRange(s, nl + 2)), '둘째 줄', 'para');
+  console.log('textnav ok');
+}

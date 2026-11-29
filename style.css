@@ -92,3 +92,9 @@ body.drawer-open #scrim { display: block; position: fixed; inset: 0; z-index: 19
 .clip { display: flex; align-items: stretch; gap: 4px; margin: 0 16px 8px; border: 1px solid var(--line); border-radius: 10px; }
 .clip .use { flex: 1; text-align: left; border: 0; background: transparent; padding: 10px 12px; min-height: 44px; font: 15px/1.6 "AppleMyungjo", "Nanum Myeongjo", serif; color: var(--text); white-space: pre-wrap; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; cursor: pointer; }
 .clip .use:active { background: var(--panel); }
+#tools { display: flex; gap: 6px; padding: 8px 0; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
+#tools .btn { flex-shrink: 0; font-size: 14px; padding: 0 10px; }
+#tools .sep { flex: 0 0 1px; background: var(--line); margin: 6px 2px; }
+.keys { width: 100%; border-collapse: collapse; font-size: 15px; }
+.keys td { padding: 8px 4px; border-bottom: 1px solid var(--line); }
+.keys td:first-child { white-space: nowrap; font-weight: 600; padding-right: 16px; }
