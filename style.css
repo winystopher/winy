@@ -50,8 +50,8 @@ body.no-chapter #editor, body:not(.no-chapter) #empty { display: none; }
 .chip.met { border-color: var(--accent); color: var(--accent); }
 .chip.met .bar i { background: var(--accent); }
 
-#drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); background: var(--bg); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0,0,0,.12); transform: translateX(105%); transition: transform .2s; overflow-y: auto; padding: env(safe-area-inset-top) 0 24px; z-index: 20; }
-body.drawer-open #drawer { transform: none; }
+#drawer, #clips { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); background: var(--bg); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0,0,0,.12); transform: translateX(105%); transition: transform .2s; overflow-y: auto; padding: env(safe-area-inset-top) 0 24px; z-index: 20; }
+body.drawer-open #drawer, body.clips-open #clips { transform: none; }
 .ver { margin: 8px 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .ver .meta { font-size: 13px; color: var(--muted); }
 .ver .acts { display: flex; gap: 8px; margin-top: 8px; }
@@ -84,3 +84,11 @@ body.drawer-open #drawer { transform: none; }
 
 body.drawer-open #scrim { display: block; position: fixed; inset: 0; z-index: 19; background: rgba(0,0,0,.15); }
 .diff .gap { color: var(--muted, #888); text-align: center; font-size: 12px; }
+#clips { z-index: 18; }
+@media (min-width: 900px) { body.clips-open main { margin-right: min(380px, 40vw); } body.clips-open #clips { width: min(380px, 40vw); box-shadow: none; } }
+.hint { padding: 0 16px; font-size: 13px; }
+.clip-acts { display: flex; gap: 8px; padding: 0 16px 8px; }
+.clip-acts .btn { flex: 1; }
+.clip { display: flex; align-items: stretch; gap: 4px; margin: 0 16px 8px; border: 1px solid var(--line); border-radius: 10px; }
+.clip .use { flex: 1; text-align: left; border: 0; background: transparent; padding: 10px 12px; min-height: 44px; font: 15px/1.6 "AppleMyungjo", "Nanum Myeongjo", serif; color: var(--text); white-space: pre-wrap; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; cursor: pointer; }
+.clip .use:active { background: var(--panel); }

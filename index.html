@@ -36,6 +36,7 @@
       <button id="toggle-side" class="btn" aria-label="목록 열기/닫기">☰</button>
       <span id="saved" class="muted">저장됨</span>
       <span class="spacer"></span>
+      <button id="open-clips" class="btn">보관함</button>
       <button id="open-versions" class="btn">버전</button>
       <button id="open-export" class="btn">내보내기</button>
       <button id="open-settings" class="btn">설정</button>
@@ -60,6 +61,18 @@
     </div>
     <button id="save-version" class="btn primary wide">지금 버전 저장</button>
     <div id="versions"></div>
+  </aside>
+  <aside id="clips" class="panel">
+    <div class="side-head">
+      <strong>보관함</strong>
+      <button id="close-clips" class="btn">닫기</button>
+    </div>
+    <p class="muted hint">윈도우의 Win+V처럼, 본문에서 복사·잘라내기 한 글이 여기 쌓입니다. 탭하면 커서 위치에 들어갑니다. 키보드: ⌘⇧V</p>
+    <div class="clip-acts">
+      <button id="clip-copy" class="btn">선택 담기</button>
+      <button id="clip-cut" class="btn">선택 잘라 담기</button>
+    </div>
+    <div id="clip-list"></div>
   </aside>
 </div>
 <div id="toasts"></div>

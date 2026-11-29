@@ -1,4 +1,4 @@
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = 'novel-desk-' + VERSION;
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'db.js', 'count.js', 'diff.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png'];
 

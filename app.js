@@ -384,6 +384,33 @@ async function importBackup(file) {
   toast('백업을 불러왔습니다');
 }
 
+// ---------- 보관함 (iPad 클립보드는 한 칸뿐이라 여러 조각을 앱 안에 쌓아 둔다) ----------
+let clips = [];
+async function saveClips() { await db.put('settings', { key: 'clips', value: clips }); renderClips(); }
+async function addClip(text) {
+  if (!text.trim()) return;
+  clips = [{ id: uid(), text, at: now() }, ...clips.filter(c => c.text !== text)].slice(0, 100);
+  await saveClips();
+}
+const selected = () => { const b = $('body'); return b.value.slice(b.selectionStart, b.selectionEnd); };
+// execCommand keeps the native undo stack; fall back if Safari refuses
+function replaceSelection(text) {
+  const b = $('body'); b.focus();
+  if (document.execCommand(text ? 'insertText' : 'delete', false, text)) return;
+  b.setRangeText(text, b.selectionStart, b.selectionEnd, 'end');
+  b.dispatchEvent(new Event('input'));
+}
+function renderClips() {
+  $('clip-list').replaceChildren(...(clips.length ? clips.map(c => {
+    const use = el('button', { className: 'use', textContent: c.text, title: '커서 위치에 넣기' });
+    use.onpointerdown = e => e.preventDefault();
+    use.onclick = () => { if (!st.ch) return; replaceSelection(c.text); toast('넣었습니다', 1500); };
+    const x = el('button', { className: 'btn icon', textContent: '✕', ariaLabel: '삭제' });
+    x.onclick = () => { clips = clips.filter(y => y.id !== c.id); saveClips(); };
+    return el('div', { className: 'clip' }, use, x);
+  }) : [el('p', { className: 'muted hint', textContent: '아직 담긴 글이 없습니다.' })]));
+}
+
 // keep 2 lines of context around changes
 function collapseSame(lines, ctx = 2) {
   const out = [];
@@ -420,6 +447,18 @@ async function init() {
   $('open-export').onclick = openExport;
   $('open-versions').onclick = () => { document.body.classList.add('drawer-open'); renderVersions(); };
   $('close-versions').onclick = () => document.body.classList.remove('drawer-open');
+  clips = (await db.get('settings', 'clips'))?.value ?? [];
+  renderClips();
+  $('open-clips').onclick = () => document.body.classList.toggle('clips-open');
+  $('close-clips').onclick = () => document.body.classList.remove('clips-open');
+  // keep the textarea selection and keyboard when tapping these
+  for (const id of ['clip-copy', 'clip-cut']) $(id).onpointerdown = e => e.preventDefault();
+  $('clip-copy').onclick = () => { const t = selected(); if (!t) return toast('본문에서 글을 먼저 선택하세요'); addClip(t); toast('담았습니다', 1500); };
+  $('clip-cut').onclick = async () => { const t = selected(); if (!t) return toast('본문에서 글을 먼저 선택하세요'); await addClip(t); replaceSelection(''); toast('잘라 담았습니다', 1500); };
+  // like Windows Win+V: Ctrl/Cmd+Shift+V toggles clipboard history
+  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyV') { e.preventDefault(); document.body.classList.toggle('clips-open'); } });
+  $('body').addEventListener('copy', () => addClip(selected()));
+  $('body').addEventListener('cut', () => addClip(selected()));
   $('save-version').onclick = async () => {
     if (!st.ch) return;
     const label = await ask({ title: '지금 버전 저장', text: '이름을 붙일 수 있습니다 (비워도 됩니다).', value: '' });
