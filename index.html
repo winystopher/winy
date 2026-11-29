@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>노벨 데스크</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="노벨 데스크">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#4f6d8f">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="side-head">
+      <strong>작품</strong>
+      <button id="add-work" class="btn">+ 작품</button>
+    </div>
+    <div id="works"></div>
+    <div id="chapters-box">
+      <div class="side-head">
+        <strong id="work-name"></strong>
+        <button id="add-chapter" class="btn">+ 회차</button>
+      </div>
+      <div id="chapters"></div>
+    </div>
+  </aside>
+  <div id="scrim"></div>
+  <main>
+    <header id="top">
+      <button id="toggle-side" class="btn" aria-label="목록 열기/닫기">☰</button>
+      <span id="saved" class="muted">저장됨</span>
+      <span class="spacer"></span>
+      <button id="open-versions" class="btn">버전</button>
+      <button id="open-export" class="btn">내보내기</button>
+      <button id="open-settings" class="btn">설정</button>
+    </header>
+    <section id="editor">
+      <input id="title" placeholder="회차 제목" autocomplete="off">
+      <textarea id="body" placeholder="여기에 글을 쓰세요" spellcheck="false"></textarea>
+    </section>
+    <section id="empty">
+      <p id="empty-text"></p>
+      <button id="empty-btn" class="btn primary"></button>
+    </section>
+    <footer id="status">
+      <div id="counts"></div>
+      <div id="chips"></div>
+    </footer>
+  </main>
+  <aside id="drawer">
+    <div class="side-head">
+      <strong>버전</strong>
+      <button id="close-versions" class="btn">닫기</button>
+    </div>
+    <button id="save-version" class="btn primary wide">지금 버전 저장</button>
+    <div id="versions"></div>
+  </aside>
+</div>
+<div id="toasts"></div>
+<div id="modal-root"></div>
+<input type="file" id="import-file" accept=".json,application/json" hidden>
+<script type="module" src="app.js"></script>
+</body>
+</html>
