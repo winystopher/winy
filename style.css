@@ -34,7 +34,9 @@ body.side-closed #side { display: none; }
 #scrim { display: none; }
 
 main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-#top { display: flex; align-items: center; gap: 8px; padding: 8px 16px; }
+#top { display: flex; align-items: center; gap: 8px; padding: 8px 16px; overflow-x: auto; scrollbar-width: none; }
+#top > * { flex-shrink: 0; }
+#top .spacer { flex-shrink: 1; }
 #editor { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 752px; margin: 0 auto; padding: 0 16px; }
 body.no-chapter #editor, body:not(.no-chapter) #empty { display: none; }
 #title { border: 0; border-bottom: 1px solid var(--line); background: none; padding: 8px 0; min-height: 48px; font-size: 22px; font-weight: 600; font-family: "AppleMyungjo", "Nanum Myeongjo", serif; outline: none; }
@@ -50,8 +52,8 @@ body.no-chapter #editor, body:not(.no-chapter) #empty { display: none; }
 .chip.met { border-color: var(--accent); color: var(--accent); }
 .chip.met .bar i { background: var(--accent); }
 
-#drawer, #clips { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); background: var(--bg); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0,0,0,.12); transform: translateX(105%); transition: transform .2s; overflow-y: auto; padding: env(safe-area-inset-top) 0 24px; z-index: 20; }
-body.drawer-open #drawer, body.clips-open #clips { transform: none; }
+#drawer, #clips, #reviews { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); background: var(--bg); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0,0,0,.12); transform: translateX(105%); transition: transform .2s; overflow-y: auto; padding: env(safe-area-inset-top) 0 24px; z-index: 20; }
+body.drawer-open #drawer, body.clips-open #clips, body.reviews-open #reviews { transform: none; }
 .ver { margin: 8px 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .ver .meta { font-size: 13px; color: var(--muted); }
 .ver .acts { display: flex; gap: 8px; margin-top: 8px; }
@@ -69,7 +71,7 @@ body.drawer-open #drawer, body.clips-open #clips { transform: none; }
 .modal { background: var(--bg); border-radius: 14px; padding: 20px; width: min(440px, 100%); max-height: 90dvh; overflow-y: auto; }
 .modal h3 { margin: 0 0 12px; }
 .modal p { margin: 0 0 12px; white-space: pre-wrap; }
-.modal input[type=text], .modal input[type=number] { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); margin-bottom: 12px; }
+.modal input[type=text], .modal input[type=number], .modal input[type=url] { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); margin-bottom: 12px; }
 .modal .acts { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .modal .menu { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
 .modal label.opt { display: flex; align-items: center; gap: 10px; min-height: 44px; }
@@ -98,3 +100,9 @@ body.drawer-open #scrim { display: block; position: fixed; inset: 0; z-index: 19
 .keys { width: 100%; border-collapse: collapse; font-size: 15px; }
 .keys td { padding: 8px 4px; border-bottom: 1px solid var(--line); }
 .keys td:first-child { white-space: nowrap; font-weight: 600; padding-right: 16px; }
+#reviews { z-index: 18; }
+@media (min-width: 900px) { body.reviews-open main { margin-right: min(380px, 40vw); } body.reviews-open #reviews { width: min(380px, 40vw); box-shadow: none; } }
+#review-input { display: block; width: calc(100% - 32px); margin: 0 16px 8px; min-height: 120px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: 14px/1.6 inherit; resize: vertical; }
+.review { margin: 0 16px 8px; border: 1px solid var(--line); border-radius: 10px; }
+.review summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 0 0 12px; cursor: pointer; font-size: 13px; color: var(--muted); }
+.review-text { padding: 0 12px 12px; white-space: pre-wrap; font-size: 14px; line-height: 1.7; }

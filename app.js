@@ -2,6 +2,7 @@ import * as db from './db.js';
 import { PLATFORMS, counts, progress } from './count.js';
 import { diffLines } from './diff.js';
 import * as nav from './textnav.js';
+import { CRITIC } from './critic.js';
 
 const $ = id => document.getElementById(id);
 const fmt = n => n.toLocaleString('ko-KR');
@@ -14,6 +15,7 @@ const st = {
   met: {}, dirty: false, savedAt: 0,
 };
 let saveTimer = 0;
+const DEFAULT_CLAUDE = 'https://claude.ai/new';
 
 // ---------- 모달 / 토스트 ----------
 function modal(build) {
@@ -61,6 +63,7 @@ function toast(msg, ms = 4000) {
 async function loadSettings() {
   const p = await db.get('settings', 'platforms');
   if (p) st.enabled = p.value;
+  st.claudeUrl = (await db.get('settings', 'claudeUrl'))?.value ?? DEFAULT_CLAUDE;
   const c = await db.get('settings', 'customTarget');
   if (c) st.customTarget = c.value;
 }
@@ -86,11 +89,15 @@ function openSettings() {
       st.customTarget = Math.max(1, parseInt(num.value, 10) || 5000);
       await db.put('settings', { key: 'platforms', value: st.enabled });
       await db.put('settings', { key: 'customTarget', value: st.customTarget });
+      const u = url.value.trim();
+      st.claudeUrl = !u ? DEFAULT_CLAUDE : /^https?:\/\//.test(u) ? u : 'https://' + u;
+      await db.put('settings', { key: 'claudeUrl', value: st.claudeUrl });
       st.met = metMap(st.ch?.body ?? '');
       renderStatus();
       close(true);
     };
-    box.append(num, el('div', { className: 'acts' }, no, ok));
+    const url = el('input', { type: 'url', value: st.claudeUrl, id: 'claude-url', placeholder: 'https://claude.ai/project/...' });
+    box.append(num, el('p', { className: 'muted', textContent: 'Claude 평가용 프로젝트 주소 (Claude 프로젝트 화면의 주소를 복사해 붙여넣기)' }), url, el('div', { className: 'acts' }, no, ok));
   });
 }
 
@@ -248,6 +255,7 @@ async function move(i, d) {
 // ---------- 선택 / 생성 / 삭제 ----------
 function showEditor() {
   const has = !!st.ch;
+  renderReviews();
   document.body.classList.toggle('no-chapter', !has);
   if (!has) {
     const noWork = !st.work;
@@ -277,7 +285,7 @@ async function selectChapter(id) {
   await leaveChapter();
   st.ch = st.chapters.find(c => c.id === id);
   await db.put('settings', { key: 'last', value: { work: st.work.id, chapter: id } });
-  renderChapters(); showEditor(); renderVersions();
+  renderChapters(); showEditor(); renderVersions(); renderReviews();
   closeSideIfNarrow();
 }
 async function addWork() {
@@ -471,6 +479,56 @@ function showKeys() {
   });
 }
 
+// ---------- Claude 평가 (구독 계정 그대로: 복사 → Claude에서 붙여넣기 → 답 붙여 저장) ----------
+function reviewPrompt() {
+  const body = $('body').value, c = counts(body);
+  return `${CRITIC}\n\n===\n\n위 지침대로 평가할 글은 웹소설 「${st.work?.title ?? ''}」 ${$('title').value} 입니다. (공백 포함 ${fmt(c.withSpaces)}자)\n\n---\n\n${$('title').value}\n\n${body}`;
+}
+function askClaude() {
+  if (!st.ch) return;
+  if (!$('body').value.trim()) return toast('회차 본문이 비어 있어요');
+  // clipboard + open must both run inside the tap, so no await before window.open
+  const copied = navigator.clipboard?.writeText(reviewPrompt());
+  window.open(st.claudeUrl, '_blank');
+  showPanel('reviews', true);
+  (copied ?? Promise.reject()).then(() => toast('회차를 복사했어요. Claude에 붙여넣으세요', 3000), () => toast('복사에 실패했어요. 본문을 직접 복사해 주세요', 4000));
+}
+// 오른쪽 패널은 한 번에 하나만
+function showPanel(name, force) {
+  const on = force ?? !document.body.classList.contains(name + '-open');
+  document.body.classList.remove('clips-open', 'reviews-open');
+  document.body.classList.toggle(name + '-open', on);
+  if (name === 'reviews') renderReviews();
+}
+function renderReviews() {
+  const list = st.ch?.reviews ?? [];
+  $('review-list').replaceChildren(...(list.length ? list.map(r => {
+    const d = new Date(r.at);
+    const del = el('button', { className: 'btn icon', textContent: '✕', ariaLabel: '삭제' });
+    del.onclick = async () => {
+      if (!await ask({ title: '이 평가 메모를 지울까요?', okLabel: '삭제', danger: true })) return;
+      await flush();
+      st.ch.reviews = (st.ch.reviews ?? []).filter(x => x.id !== r.id);
+      await db.put('chapters', st.ch); renderReviews();
+    };
+    return el('details', { className: 'review' },
+      el('summary', {}, `${d.toLocaleString('ko-KR')} · 당시 ${fmt(r.chars)}자`, del),
+      el('div', { className: 'review-text', textContent: r.text }));
+  }) : [el('p', { className: 'muted hint', textContent: '이 회차의 평가 메모가 아직 없습니다.' })]));
+  const first = $('review-list').querySelector('details');
+  if (first) first.open = true;
+}
+async function saveReview() {
+  const text = $('review-input').value.trim();
+  if (!st.ch || !text) return toast('붙여넣은 답변이 없어요', 1500);
+  await flush();
+  st.ch.reviews = [{ id: uid(), at: now(), text, chars: counts(st.ch.body).withSpaces }, ...(st.ch.reviews ?? [])];
+  await db.put('chapters', st.ch);
+  $('review-input').value = '';
+  renderReviews();
+  toast('평가 메모를 저장했어요', 1500);
+}
+
 function renderClips() {
   $('clip-list').replaceChildren(...(clips.length ? clips.map(c => {
     const use = el('button', { className: 'use', textContent: c.text, title: '커서 위치에 넣기' });
@@ -518,16 +576,24 @@ async function init() {
   $('open-export').onclick = openExport;
   $('open-versions').onclick = () => { document.body.classList.add('drawer-open'); renderVersions(); };
   $('close-versions').onclick = () => document.body.classList.remove('drawer-open');
+  $('ask-claude').onclick = askClaude;
+  $('open-reviews').onclick = () => showPanel('reviews');
+  $('close-reviews').onclick = () => document.body.classList.remove('reviews-open');
+  $('review-save').onclick = saveReview;
+  $('review-paste').onclick = async () => {
+    try { $('review-input').value = await navigator.clipboard.readText(); }
+    catch { toast('붙여넣기 권한이 없어요. 입력칸을 길게 눌러 붙여넣으세요', 3000); }
+  };
   clips = (await db.get('settings', 'clips'))?.value ?? [];
   renderClips();
-  $('open-clips').onclick = () => document.body.classList.toggle('clips-open');
+  $('open-clips').onclick = () => showPanel('clips');
   $('close-clips').onclick = () => document.body.classList.remove('clips-open');
   // keep the textarea selection and keyboard when tapping these
   for (const id of ['clip-copy', 'clip-cut']) $(id).onpointerdown = e => e.preventDefault();
   $('clip-copy').onclick = () => { const t = selected(); if (!t) return toast('본문에서 글을 먼저 선택하세요'); addClip(t); toast('담았습니다', 1500); };
   $('clip-cut').onclick = async () => { const t = selected(); if (!t) return toast('본문에서 글을 먼저 선택하세요'); await addClip(t); replaceSelection(''); toast('잘라 담았습니다', 1500); };
   // like Windows Win+V: Ctrl/Cmd+Shift+V toggles clipboard history
-  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyV' && !e.isComposing) { e.preventDefault(); document.body.classList.toggle('clips-open'); } });
+  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyV' && !e.isComposing) { e.preventDefault(); showPanel('clips'); } });
   $('body').addEventListener('keydown', onCtrlKey);
   for (const b of document.querySelectorAll('#tools .btn')) {
     b.onpointerdown = e => e.preventDefault(); // 선택과 키보드를 유지
