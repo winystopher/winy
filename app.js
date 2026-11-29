@@ -2,7 +2,7 @@ import * as db from './db.js';
 import { PLATFORMS, counts, progress } from './count.js';
 import { diffLines } from './diff.js';
 import * as nav from './textnav.js';
-import { CRITIC } from './critic.js';
+import { MODES, buildRequest } from './prompts.js';
 
 const $ = id => document.getElementById(id);
 const fmt = n => n.toLocaleString('ko-KR');
@@ -485,24 +485,40 @@ function showKeys() {
 }
 
 // ---------- Claude 평가 (구독 계정 그대로: 복사 → Claude에서 붙여넣기 → 답 붙여 저장) ----------
-function reviewPrompt() {
-  const body = $('body').value, c = counts(body);
-  return `${CRITIC}\n\n===\n\n위 지침대로 평가할 글은 웹소설 「${st.work?.title ?? ''}」 ${$('title').value} 입니다. (공백 포함 ${fmt(c.withSpaces)}자)\n\n---\n\n${$('title').value}\n\n${body}`;
-}
 function askClaude() {
   if (!st.ch) return;
   if (!$('body').value.trim()) return toast('회차 본문이 비어 있어요');
-  const text = reviewPrompt();
-  // clipboard + share/open must all run inside the tap, so no await before them
-  const copied = navigator.clipboard?.writeText(text);
+  modal((box, close) => {
+    box.append(el('h3', { textContent: 'Claude에게 무엇을 받을까요?' }),
+      el('p', { className: 'muted', textContent: `1화부터 지금 회차(${st.chapters.indexOf(st.ch) + 1}화)까지 txt 파일로 넘깁니다.` }));
+    for (const m of MODES) {
+      const b = el('button', { className: 'btn mode', id: 'mode-' + m.id }, el('strong', { textContent: m.label }), el('small', { textContent: m.desc }));
+      b.onclick = () => { close(true); sendToClaude(m.id); }; // 공유는 이 탭 안에서 바로 호출해야 한다
+      box.append(b);
+    }
+    const no = el('button', { className: 'btn', textContent: '취소' });
+    no.onclick = () => close(null);
+    box.append(el('div', { className: 'acts' }, no));
+  });
+}
+function sendToClaude(mode) {
+  const upto = st.chapters.slice(0, st.chapters.indexOf(st.ch) + 1)
+    .map(c => c === st.ch ? { title: $('title').value, body: $('body').value } : c);
+  const r = buildRequest(mode, st.work?.title ?? '작품', upto);
+  st.lastMode = r.label;
+  const file = new File([r.fileText], r.fileName, { type: 'text/plain' });
   showPanel('reviews', true);
-  // iPad: 공유 시트로 Claude 앱에 바로 넘긴다 (붙여넣기 생략). 없으면 웹을 연다.
-  if (st.shareToClaude && navigator.share && navigator.canShare?.({ text })) {
-    navigator.share({ text }).catch(e => { if (e.name !== 'AbortError') window.open(st.claudeUrl, '_blank'); });
+  if (st.shareToClaude && navigator.share) {
+    const data = navigator.canShare?.({ files: [file] }) ? { files: [file], text: r.shortText } : { text: r.fileText };
+    navigator.share(data).catch(e => { if (e.name !== 'AbortError') fallbackOpen(r); });
     return;
   }
+  fallbackOpen(r);
+}
+function fallbackOpen(r) {
+  const copied = navigator.clipboard?.writeText(r.fileText);
   window.open(st.claudeUrl, '_blank');
-  (copied ?? Promise.reject()).then(() => toast('회차를 복사했어요. Claude에 붙여넣으세요', 3000), () => toast('복사에 실패했어요. 본문을 직접 복사해 주세요', 4000));
+  (copied ?? Promise.reject()).then(() => toast('요청과 원고를 복사했어요. Claude에 붙여넣으세요', 3000), () => toast('복사에 실패했어요', 4000));
 }
 // 오른쪽 패널은 한 번에 하나만
 function showPanel(name, force) {
@@ -523,7 +539,7 @@ function renderReviews() {
       await db.put('chapters', st.ch); renderReviews();
     };
     return el('details', { className: 'review' },
-      el('summary', {}, `${d.toLocaleString('ko-KR')} · 당시 ${fmt(r.chars)}자`, del),
+      el('summary', {}, `${r.kind ? r.kind + ' · ' : ''}${d.toLocaleString('ko-KR')} · 당시 ${fmt(r.chars)}자`, del),
       el('div', { className: 'review-text', textContent: r.text }));
   }) : [el('p', { className: 'muted hint', textContent: '이 회차의 평가 메모가 아직 없습니다.' })]));
   const first = $('review-list').querySelector('details');
@@ -533,7 +549,7 @@ async function saveReview() {
   const text = $('review-input').value.trim();
   if (!st.ch || !text) return toast('붙여넣은 답변이 없어요', 1500);
   await flush();
-  st.ch.reviews = [{ id: uid(), at: now(), text, chars: counts(st.ch.body).withSpaces }, ...(st.ch.reviews ?? [])];
+  st.ch.reviews = [{ id: uid(), at: now(), text, chars: counts(st.ch.body).withSpaces, kind: st.lastMode ?? '' }, ...(st.ch.reviews ?? [])];
   await db.put('chapters', st.ch);
   $('review-input').value = '';
   renderReviews();

@@ -46,3 +46,17 @@ import { wordRight, wordLeft, paraUp, paraDown, sentenceRange, paraRange, lineSt
   eq(s.slice(...paraRange(s, nl + 2)), '둘째 줄', 'para');
   console.log('textnav ok');
 }
+
+import { buildRequest, MODES } from './prompts.js';
+{
+  const ch = [{ title: '시작', body: '가나다' }, { title: '둘째', body: '라마바\n사' }];
+  for (const m of MODES) {
+    const r = buildRequest(m.id, '비 오는 찻집', ch);
+    if (!r.fileText.includes('=== 2화: 둘째 ===') || !r.fileText.includes('라마바\n사')) throw new Error('manuscript ' + m.id);
+    if (!r.fileText.startsWith(`[요청: ${m.label}]`)) throw new Error('header ' + m.id);
+    if (/[\/:*?"<>|]/.test(r.fileName)) throw new Error('filename');
+  }
+  if (!buildRequest('chapter', 'x', ch).fileText.includes('평가 대상은 마지막 2화')) throw new Error('chapter target');
+  if (!buildRequest('write', 'x', ch).fileText.includes('3화 초안')) throw new Error('write next');
+  console.log('prompts ok');
+}
